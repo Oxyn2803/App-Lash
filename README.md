@@ -15,7 +15,7 @@ cp .env.example .env.local
 npm run dev
 ```
 
-- **Produção:** siga [`supabase/README.md`](supabase/README.md) antes de implantar na Vercel. A conexão com o Supabase é feita pela integração única do Builder, com a chave **publishable** (`NEXT_PUBLIC_SUPABASE_ANON_KEY`); `service_role` e chaves secretas nunca são usadas no app. O SQL completo está em [`supabase/APLICAR_NO_SUPABASE.sql`](supabase/APLICAR_NO_SUPABASE.sql).
+- **Produção publicada:** https://app-lash-lovat.vercel.app · veja [`supabase/README.md`](supabase/README.md) para conexão, schema, RLS e deploy. A conexão com o Supabase é feita pela integração única do Builder, com a chave **publishable** (`NEXT_PUBLIC_SUPABASE_ANON_KEY`); `service_role` e chaves secretas nunca são usadas no app. O SQL completo está em [`supabase/APLICAR_NO_SUPABASE.sql`](supabase/APLICAR_NO_SUPABASE.sql).
 - **Desenvolvimento local (sem Supabase):** `LOCAL_MODE=1` + `ADMIN_PASSWORD` + `ADMIN_EMAIL`. Nesse modo os dados ficam em `.data/local-db.json`, o login é local e um aviso aparece no topo. Nunca use esse modo em produção.
 - Sem nenhuma configuração, a tela de login mostra as instruções de configuração — nenhum dado fictício é exibido.
 

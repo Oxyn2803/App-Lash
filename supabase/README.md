@@ -32,6 +32,7 @@ Tabelas: `profiles`, `business_settings` (configurações), `clients` (clientes)
 - `disable_signup = true` no Auth (configurado pelo Builder) e gatilho `ensure_single_admin` no `auth.users`: cadastro público bloqueado em duas camadas.
 - `business_settings.admin_email` = `carlosgabrielsilvasantos206@gmail.com`; usuário criado no `auth.users` com e-mail confirmado, identidade `email` e `profiles.is_admin = true` (gatilho `handle_new_user`).
 - `ADMIN_EMAIL` no servidor deve ser exatamente esse e-mail; `lib/auth.ts` e `public.is_admin()` verificam a autorização de forma independente.
+- O hash bcrypt da senha temporária foi conferido no `auth.users` (`crypt` → `true`) e o e-mail está confirmado.
 - **Trocar o e-mail depois é possível:** atualize `business_settings.admin_email`, o e-mail do usuário no Supabase Auth (e a identidade) e a variável `ADMIN_EMAIL` no deploy. Enquanto isso não for feito, o login continua com o e-mail atual.
 - Senha temporária criada apenas para validação está em `.env.local` (não versionado). **Altere-a em Authentication → Users antes de publicar.**
 
@@ -58,12 +59,19 @@ Validações locais: `npm run typecheck`, `npm run lint`, `npm test` (7/7) e `np
 
 > Limitação do sandbox de desenvolvimento: o ambiente do Builder não tem saída de rede para `*.supabase.co`, então o **preview local** não consegue fazer login via Supabase Auth; a aplicação publicada (Vercel) e a conexão do Builder não têm essa limitação. Os testes acima foram feitos pela integração Supabase, que acessa o banco real.
 
-## 5. Configuração restante para produção
+## 5. Publicação na Vercel (concluída)
 
-1. No projeto da Vercel, defina `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` (publishable) e `ADMIN_EMAIL` — os mesmos valores de `.env.local`, sem `ADMIN_TEST_PASSWORD`.
-2. Troque a senha temporária do usuário administrativo.
-3. Em Authentication → URL Configuration, ajuste `Site URL`/redirects para o domínio de produção.
-4. Ative os backups do plano Supabase; use **Configurações → Backup e exportação** no app para exportar JSON completo.
+| Item | Valor |
+| --- | --- |
+| Projeto | `app-lash` (`prj_yeUYK8EzTG4yirdGPiLUKA6LYXKP`), framework Next.js, ligado a `Oxyn2803/App-Lash` |
+| Deploy | `dpl_37wGUf12KxMRUFGmfm5KocWcK1dW`, alvo `production`, estado `READY`/`PROMOTED`, branch `arena/5f74fd91-app-lash`, commit `530e69b` |
+| URL pública | **https://app-lash-lovat.vercel.app** |
+| Variáveis | `NEXT_PUBLIC_SUPABASE_URL` e `NEXT_PUBLIC_SUPABASE_ANON_KEY` (plain/publishable) e `ADMIN_EMAIL` (encrypted), em production/preview/development. Nenhuma chave secreta. |
+| Auth | `site_url = https://app-lash-lovat.vercel.app`; `uri_allow_list` com localhost e as URLs de produção; `disable_signup = true` |
+
+O alias `app-lash-carlosgabrielsilvasantos206-1899s-projects.vercel.app` está sob Vercel SSO Protection (login da conta Vercel); o domínio `app-lash-lovat.vercel.app` é o endereço de uso normal. A página de login publicada foi verificada e exibe "Acesso · DUDA LASH DESIGNER".
+
+Login: `carlosgabrielsilvasantos206@gmail.com` com a senha temporária registrada em `.env.local` (não versionado). **Recomenda-se trocar essa senha** em Authentication → Users e ativar os backups do plano Supabase; o app também oferece exportação JSON em Configurações.
 
 ## 6. Modo local de desenvolvimento
 
