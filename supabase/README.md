@@ -65,7 +65,7 @@ Validações locais: `npm run typecheck`, `npm run lint`, `npm test` (7/7) e `np
 | Item | Valor |
 | --- | --- |
 | Projeto | `app-lash` (`prj_yeUYK8EzTG4yirdGPiLUKA6LYXKP`), framework Next.js, ligado a `Oxyn2803/App-Lash` |
-| Deploy | `dpl_4j2XzNDDcd3Kg5CcwWW1v6inxqDG` (produção atual, auditoria), alvo `production`, estado `READY`/`PROMOTED`, commit `d3f9e61`; anteriores: `dpl_8Ys8Up6nLBuheUuawaqDZTTC54CY` e `dpl_37wGUf12KxMRUFGmfm5KocWcK1dW` |
+| Deploy | `dpl_GAFPfWggnSqDrBBzrBeN4Z7ir2vz` (produção atual), alvo `production`, `READY`/`PROMOTED`, commit `921532b`; auditoria `dpl_4j2XzNDDcd3Kg5CcwWW1v6inxqDG` (`d3f9e61`); anteriores `dpl_8Ys8Up6nLBuheUuawaqDZTTC54CY` e `dpl_37wGUf12KxMRUFGmfm5KocWcK1dW` |
 | URL pública | **https://app-lash-lovat.vercel.app** |
 | Variáveis | `NEXT_PUBLIC_SUPABASE_URL` e `NEXT_PUBLIC_SUPABASE_ANON_KEY` (plain/publishable) e `ADMIN_EMAIL` (encrypted), em production/preview/development. Nenhuma chave secreta. |
 | Auth | `site_url = https://app-lash-lovat.vercel.app`; `uri_allow_list` com localhost e as URLs de produção; `disable_signup = true` |

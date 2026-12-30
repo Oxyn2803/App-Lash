@@ -68,7 +68,7 @@ Registro detalhado ao final do relatório entregue na conversa e neste arquivo (
 | Leitura/gravação real no Supabase + RLS | INSERT/SELECT com JOIN como admin; `23505` receita duplicada; `23514` conclusão sem carimbo; `42501` para `anon` e não-admin; **10 políticas e 8 tabelas com RLS intactas** |
 | HTTP das rotas autenticadas | 200 em `/`, `/agenda`, `/agenda?view=mes`, `/clientes`, `/servicos`, `/financeiro`, `/fidelidade`, `/fidelidade?janela=atrasada`, `/configuracoes`, `/redefinir-senha`, `/offline.html`; `/` sem sessão → 307 `/login` |
 | Login em modo Supabase | Página renderiza com "Esqueci minha senha" e botão de mostrar senha; `/redefinir-senha` sem sessão mostra link inválido |
-| Deploy de produção na Vercel | `dpl_4j2XzNDDcd3Kg5CcwWW1v6inxqDG`, `READY`/`PROMOTED`, alias `app-lash-lovat.vercel.app` atribuído; login e `/redefinir-senha` publicados verificados |
+| Deploy de produção na Vercel | `dpl_GAFPfWggnSqDrBBzrBeN4Z7ir2vz` (produção atual) e `dpl_4j2XzNDDcd3Kg5CcwWW1v6inxqDG`, `READY`/`PROMOTED`, alias `app-lash-lovat.vercel.app` atribuído; login e `/redefinir-senha` publicados verificados |
 
 **Dados reais preservados:** durante a auditoria havia uma cliente e uma receita criadas pelo uso do sistema. Os registros de teste foram apagados por ID específico; nenhuma exclusão em massa, `TRUNCATE` ou recriação de tabela foi executada.
 
