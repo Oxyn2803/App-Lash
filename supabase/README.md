@@ -1,0 +1,70 @@
+# Supabase — conexão, schema e segurança
+
+## 0. Conexão existente (via integrações do Builder)
+
+| Item | Valor |
+| --- | --- |
+| Integração | App **Supabase** habilitado no Builder (`validate_credential` → credenciais válidas). **Nenhuma segunda conexão foi criada.** |
+| Organização | `Carlos` (`trzwtwekgxahsxjttoyq`) |
+| Projeto | **Duda Lash Design**, ref `jryyertkqsombqeiasuf`, região `us-west-2`, PostgreSQL 17 |
+| URL | `https://jryyertkqsombqeiasuf.supabase.co` |
+| Chave usada no app | `sb_publishable_...` (chave **publishable** `default`, confirmada em `list_api_keys`). É a única chave configurada na aplicação. |
+| Chaves NÃO usadas | `service_role`, `sb_secret_*` e JWT secret permanecem apenas no painel do Supabase: nunca no código, no navegador, em `.env.local` versionado ou em variáveis `NEXT_PUBLIC_*`. |
+| Cliente no app | `@supabase/ssr` + cookies em `lib/supabase/server.ts` (arquitetura preservada), repositório `lib/db/supabase.ts`. |
+
+O Vercel Marketplace já possui uma integração Supabase instalada na equipe, ligada a outro projeto (`atlas_db`). Ela **não foi duplicada nem alterada**: a conexão usada é a do Builder, com o projeto Duda Lash Design.
+
+Configuração local (arquivo `.env.local`, **ignorado pelo Git**): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` (publishable) e `ADMIN_EMAIL`. Com a URL e a chave presentes, `lib/db/index.ts` seleciona `supabaseRepo` e `lib/auth.ts` usa Supabase Auth; o modo local é automaticamente ignorado.
+
+## 1. SQL completo
+
+O SQL completo para executar no SQL Editor está em **[`APLICAR_NO_SUPABASE.sql`](APLICAR_NO_SUPABASE.sql)** (união das duas migrações, na ordem). Fontes individuais:
+
+- `migrations/0001_init.sql` — 8 tabelas, índices, `NUMERIC(12,2)`, integridade, gatilhos de `updated_at`, RLS, políticas, gatilhos de segurança e catálogo oficial.
+- `migrations/0002_maintenance_and_pricing.sql` — colunas `appointment_type` (appointments/transactions), `CHECK`s, backfill, preços oficiais de aplicação/manutenção, `resgate` em fidelidade e mensagem padrão. Aditiva, sem destruir dados.
+
+**Já executadas** neste projeto pelo Builder: `0001_init_duda_lash` (`20261230064123`), `0002_maintenance_and_pricing` (`20261230064145`) e `0003_create_single_admin_user`. Não reaplique o SQL completo no projeto atual.
+
+Tabelas: `profiles`, `business_settings` (configurações), `clients` (clientes), `services` (serviços/preços), `appointments` (agendamentos), `transactions` (financeiro), `loyalty_records` (fidelidade), `referrals` (indicações). Todas com RLS ativo; `NUMERIC(12,2)` em todos os valores monetários; `appointments.price`, `service_name` e `service_kind` são snapshots históricos.
+
+## 2. Autenticação (conta única)
+
+- `disable_signup = true` no Auth (configurado pelo Builder) e gatilho `ensure_single_admin` no `auth.users`: cadastro público bloqueado em duas camadas.
+- `business_settings.admin_email` = `carlosgabrielsilvasantos206@gmail.com`; usuário criado no `auth.users` com e-mail confirmado, identidade `email` e `profiles.is_admin = true` (gatilho `handle_new_user`).
+- `ADMIN_EMAIL` no servidor deve ser exatamente esse e-mail; `lib/auth.ts` e `public.is_admin()` verificam a autorização de forma independente.
+- **Trocar o e-mail depois é possível:** atualize `business_settings.admin_email`, o e-mail do usuário no Supabase Auth (e a identidade) e a variável `ADMIN_EMAIL` no deploy. Enquanto isso não for feito, o login continua com o e-mail atual.
+- Senha temporária criada apenas para validação está em `.env.local` (não versionado). **Altere-a em Authentication → Users antes de publicar.**
+
+## 3. RLS e proteção dos dados privados
+
+- Política `admin total` (`FOR ALL`, `USING` + `WITH CHECK` com `public.is_admin()`) em `business_settings`, `clients`, `services`, `appointments`, `loyalty_records`, `referrals`.
+- `profiles`: apenas `SELECT` do próprio registro (`id = auth.uid()`).
+- `transactions`: `SELECT`, `INSERT` e `UPDATE` para admin; **sem política de `DELETE`** — estorno é `voided = true`, nunca exclusão definitiva.
+- `anon` sem privilégios nas tabelas `public`; `public.is_admin()` é `SECURITY DEFINER` com `search_path = ''` e só executável por `authenticated`.
+- Índice único `idx_loyalty_unique_count` impede contar o mesmo atendimento duas vezes na fidelidade.
+- Validação Zod no servidor em todas as Server Actions, além dos `CHECK` do banco.
+
+## 4. Testes reais de leitura e gravação (executados)
+
+Pela conexão do Builder, contra o Postgres real do projeto, com `SET LOCAL ROLE authenticated` e `request.jwt.claims` do admin:
+
+1. **Leitura + gravação autorizada:** `auth.uid()` e `public.is_admin()` verdadeiros; INSERT de cliente, agendamento de **manutenção** (`appointment_type = maintenance`, R$ 60, estúdio → R$ 30) e receita vinculada (`category = Manutenção`), seguido de SELECT com JOIN devolvendo todos os campos gravados. ✅
+2. **Anon bloqueado:** `SELECT` em `public.clients` como `anon` → `42501 permission denied for table clients`. ✅
+3. **Usuário autenticado sem perfil admin:** INSERT em `public.clients` → `42501 new row violates row-level security policy`. ✅
+4. **Exclusão financeira impossível:** `DELETE` em `public.transactions` como admin → 0 linhas; SELECT confirmou o lançamento preservado. ✅
+5. Registros de teste removidos em seguida: 0 clientes, 0 agendamentos, 0 lançamentos; permanecem 8 serviços oficiais, 1 perfil admin e 1 linha de configurações (dados reais, sem valores fictícios).
+
+Validações locais: `npm run typecheck`, `npm run lint`, `npm test` (7/7) e `npm run build` — todos OK.
+
+> Limitação do sandbox de desenvolvimento: o ambiente do Builder não tem saída de rede para `*.supabase.co`, então o **preview local** não consegue fazer login via Supabase Auth; a aplicação publicada (Vercel) e a conexão do Builder não têm essa limitação. Os testes acima foram feitos pela integração Supabase, que acessa o banco real.
+
+## 5. Configuração restante para produção
+
+1. No projeto da Vercel, defina `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` (publishable) e `ADMIN_EMAIL` — os mesmos valores de `.env.local`, sem `ADMIN_TEST_PASSWORD`.
+2. Troque a senha temporária do usuário administrativo.
+3. Em Authentication → URL Configuration, ajuste `Site URL`/redirects para o domínio de produção.
+4. Ative os backups do plano Supabase; use **Configurações → Backup e exportação** no app para exportar JSON completo.
+
+## 6. Modo local de desenvolvimento
+
+Sem as variáveis do Supabase, defina `LOCAL_MODE=1`, `ADMIN_PASSWORD` e `ADMIN_EMAIL` para usar `.data/local-db.json` (apenas desenvolvimento/preview). Ao configurar o Supabase, o modo local é automaticamente ignorado — inclusive em produção.
