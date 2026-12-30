@@ -63,13 +63,36 @@ Registro detalhado ao final do relatório entregue na conversa e neste arquivo (
 | --- | --- |
 | `npm run typecheck` | OK |
 | `npm run lint` | OK |
-| `npm test` | **11/11** (7 anteriores + 4 novos de auditoria: cortesia/estúdio/estorno, conclusão sem fluxo financeiro, receita duplicada, forma de pagamento e validação tipo × técnica, evolução e histórico completo) |
+| `npm test` | **13/13** (7 anteriores + 4 de auditoria + 2 de `safeAction`: cortesia/estúdio/estorno, conclusão sem fluxo financeiro, receita duplicada, forma de pagamento e validação tipo × técnica, evolução e histórico completo, exceções de action/rede convertidas em mensagem pt-BR) |
 | `npm run build` | OK — 12 rotas (incluindo `/auth/callback` e `/redefinir-senha`) + `ƒ Proxy (Middleware)` |
 | Leitura/gravação real no Supabase + RLS | INSERT/SELECT com JOIN como admin; `23505` receita duplicada; `23514` conclusão sem carimbo; `42501` para `anon` e não-admin; **10 políticas e 8 tabelas com RLS intactas** |
 | HTTP das rotas autenticadas | 200 em `/`, `/agenda`, `/agenda?view=mes`, `/clientes`, `/servicos`, `/financeiro`, `/fidelidade`, `/fidelidade?janela=atrasada`, `/configuracoes`, `/redefinir-senha`, `/offline.html`; `/` sem sessão → 307 `/login` |
 | Login em modo Supabase | Página renderiza com "Esqueci minha senha" e botão de mostrar senha; `/redefinir-senha` sem sessão mostra link inválido |
-| Deploy de produção na Vercel | `dpl_GAFPfWggnSqDrBBzrBeN4Z7ir2vz` (produção atual) e `dpl_4j2XzNDDcd3Kg5CcwWW1v6inxqDG`, `READY`/`PROMOTED`, alias `app-lash-lovat.vercel.app` atribuído; login e `/redefinir-senha` publicados verificados |
+| Deploy de produção na Vercel | **`dpl_8UzDceMEeFz5f6yqA69WcRqJdEmL` (produção atual, `dfe4ce0`)**, além de `dpl_GAFPfWggnSqDrBBzrBeN4Z7ir2vz` e `dpl_4j2XzNDDcd3Kg5CcwWW1v6inxqDG`, `READY`/`PROMOTED`, alias `app-lash-lovat.vercel.app` atribuído; login e `/redefinir-senha` publicados verificados |
 
 **Dados reais preservados:** durante a auditoria havia uma cliente e uma receita criadas pelo uso do sistema. Os registros de teste foram apagados por ID específico; nenhuma exclusão em massa, `TRUNCATE` ou recriação de tabela foi executada.
 
-**Limitação honesta:** o sandbox não possui navegador e a sessão administrativa da URL publicada não é reproduzível por aqui; a inspeção visual foi feita sobre o código, os componentes, o HTML renderizado no preview local e a página de login publicada. Não foi feita inspeção visual em um iPhone físico nem login navegador na URL de produção.
+**Limitação honesta:** a URL publicada não é alcançável pelo sandbox (TLS bloqueado), portanto o login navegador em produção e a inspeção em iPhone físico não foram feitos. Após a correção da seção 5, porém, foi usado um **Chromium headless real** no preview local para executar os fluxos completos pela interface (cadastro de cliente, abertura do formulário de agendamento e envio), sem erros de console ou de rede.
+
+## 5. Correção do erro ao agendar (pós-auditoria)
+
+**Relato:** ao tocar em "Novo agendamento" aparecia a tela nativa do Next.js ("This page couldn't load / Reload to try again, or go back"). A variante com o botão **Back** é o `builtin/global-error` para erro **no navegador**; uma exceção não capturada dentro de uma React Transition (Server Action com ID antigo, aba aberta antes de um deploy, queda de rede ou 500) substitui a tela inteira quando não existem fronteiras de erro. Nenhum agendamento havia sido gravado no Supabase e os logs do servidor estavam limpos: a falha ocorria antes da persistência.
+
+| Camada | Correção |
+| --- | --- |
+| `lib/action-result.ts` | `safeAction()` captura qualquer exceção de action e devolve `{ ok:false, error }` com mensagem em pt-BR; padrões de deploy obsoleto/rede geram "O sistema foi atualizado ou a conexão falhou. Recarregue a página e tente novamente." |
+| Chamadores | `useActionForm` (todos os formulários), `ActionButton`/`ExportButton`, configuração de preço de manutenção, login e redefinição de senha passam a usar `safeAction`. |
+| `app/(app)/error.tsx`, `app/error.tsx`, `app/global-error.tsx` + `components/error-screen.tsx` | Fronteiras de erro em pt-BR, mantendo o layout quando possível, com **Tentar novamente**, **Recarregar página** e **Voltar ao início** (a global inclui `<html>/<body>`). |
+| `components/stale-deployment-guard.tsx` | Ouve falhas de carregamento de chunk/rede e mostra aviso recuperável com botão **Recarregar**, sem trocar a tela. |
+
+**Evidências (commit `dfe4ce0`, deploy `dpl_8UzDceMEeFz5f6yqA69WcRqJdEmL`):**
+
+- Typecheck/lint/build OK, **13/13 testes**, 5 rotas autenticadas 200, árvore RSC com as novas fronteiras ativas.
+- **Chromium headless real** no preview: clique em "Novo agendamento" abriu o formulário (10 campos), envio exibiu "Agendamento criado." e gravou `2026-12-31 14:00 · Fio a Fio · 80.00`; **zero** erros de console/página/rede e nenhuma tela de erro nativa. Cadastro de cliente pela UI também validado. Dados de teste locais removidos.
+- Actions `saveClientAction`/`saveAppointmentAction` verificadas ponta a ponta via POST com `Next-Action`, retornando `ok:true` e persistindo os registros.
+- **Supabase de produção:** variáveis da Vercel conferidas (URL `jryyertkqsombqeiasuf`, chave publishable, `ADMIN_EMAIL` criptografado); INSERT de um agendamento com o mesmo formato gravado pelo app, SELECT com JOIN e DELETE **apenas do ID de teste**. Contagens finais: `agendamentos:0, clientes:1, lancamentos:1` — dados reais preservados.
+- `https://app-lash-lovat.vercel.app/login` conferido após o deploy; produção `READY`/`PROMOTED` com alias atribuído.
+
+**Ação necessária do usuário:** recarregar a aba aberta antes do deploy (código antigo não recebe a correção até a recarga). Se ainda houver falha, ela aparecerá em pt-BR com opção de recarga, sem substituir a tela.
+
+**Pendências que exigem credenciais ou painel (não alteradas):** SMTP/e-mail para recuperação, troca da senha temporária, CAPTCHA, política de senha forte e backups automáticos.
