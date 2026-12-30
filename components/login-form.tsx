@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { ArrowLeft, Eye, EyeOff, KeyRound, Loader2, LockKeyhole, Mail, ShieldCheck } from "lucide-react";
 import { loginAction, requestPasswordResetAction } from "@/app/actions";
+import { safeAction } from "@/lib/action-result";
 
 export function LoginForm({ localMode, email, password }: { localMode: boolean; email: string; password?: string }) {
   const [pending, setPending] = useState(false);
@@ -34,13 +35,13 @@ export function LoginForm({ localMode, email, password }: { localMode: boolean; 
       setError(null);
       setPending(true);
       if (recovering) {
-        const result = await requestPasswordResetAction(mail);
+        const result = await safeAction(() => requestPasswordResetAction(mail));
         setPending(false);
         if (!result.ok) { setError(result.error); return; }
         setSent(true);
         return;
       }
-      const result = await loginAction(mail, pass);
+      const result = await safeAction(() => loginAction(mail, pass));
       if (result.ok) { toast.success("Bem-vinda!"); router.replace("/"); router.refresh(); }
       else { setError(result.error); toast.error(result.error); setPending(false); }
     }} className="space-y-4">

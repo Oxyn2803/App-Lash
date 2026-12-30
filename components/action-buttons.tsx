@@ -6,6 +6,7 @@ import { Download, RotateCcw } from "lucide-react";
 import type { ActionResult } from "@/app/actions";
 import { exportBackupAction } from "@/app/actions";
 import { cn } from "@/lib/utils";
+import { safeAction } from "@/lib/action-result";
 
 export function ActionButton({ action, label, variant = "outline", size = "sm", confirmMessage, successMessage = "Atualizado com sucesso.", icon: Icon }: {
   action: () => Promise<ActionResult<unknown>>;
@@ -22,7 +23,7 @@ export function ActionButton({ action, label, variant = "outline", size = "sm", 
     <button type="button" disabled={pending} onClick={() => {
       if (confirmMessage && !window.confirm(confirmMessage)) return;
       startTransition(async () => {
-        const result = await action();
+        const result = await safeAction(action);
         if (result.ok) { toast.success(successMessage); router.refresh(); }
         else toast.error(result.error);
       });
@@ -36,7 +37,7 @@ export function ExportButton() {
   const [pending, startTransition] = useTransition();
   return (
     <button type="button" disabled={pending} className="btn btn-outline" onClick={() => startTransition(async () => {
-      const result = await exportBackupAction();
+      const result = await safeAction(exportBackupAction);
       if (!result.ok) { toast.error(result.error); return; }
       const blob = new Blob([JSON.stringify(result.data, null, 2)], { type: "application/json" });
       const url = URL.createObjectURL(blob);

@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Eye, EyeOff, Loader2, LockKeyhole } from "lucide-react";
 import { updatePasswordAction } from "@/app/actions";
+import { safeAction } from "@/lib/action-result";
 
 export function PasswordResetForm() {
   const [password, setPassword] = useState("");
@@ -18,7 +19,7 @@ export function PasswordResetForm() {
       setError(null);
       if (password !== confirm) { setError("As senhas não coincidem."); return; }
       setPending(true);
-      const result = await updatePasswordAction(password);
+      const result = await safeAction(() => updatePasswordAction(password));
       if (!result.ok) { setError(result.error); setPending(false); return; }
       toast.success("Senha atualizada.");
       router.replace("/"); router.refresh();

@@ -4,6 +4,7 @@ import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
 import type { ActionResult } from "@/app/actions";
+import { safeAction } from "@/lib/action-result";
 
 export function useActionForm({ successMessage = "Salvo com sucesso.", onSuccess }: { successMessage?: string; onSuccess?: () => void } = {}) {
   const [pending, startTransition] = useTransition();
@@ -14,7 +15,7 @@ export function useActionForm({ successMessage = "Salvo com sucesso.", onSuccess
   function submit(action: () => Promise<ActionResult<unknown>>) {
     setError(null); setConflict(null);
     startTransition(async () => {
-      const result = await action();
+      const result = await safeAction(action);
       if (result.ok) {
         toast.success(successMessage);
         onSuccess?.();

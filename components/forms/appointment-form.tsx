@@ -15,6 +15,7 @@ import { FormDialog } from "./form-dialog";
 import { FieldWrap, FormGrid, Input, Select, Textarea } from "./fields";
 import { ConflictNotice, FormError, SubmitButton, useActionForm } from "./use-action-form";
 import { Badge } from "@/components/ui/misc";
+import { safeAction } from "@/lib/action-result";
 
 export function AppointmentForm({ clients, services, appointment, defaultDate, defaultClientId, defaultType }: {
   clients: Client[]; services: Service[]; appointment?: Appointment;
@@ -177,7 +178,7 @@ function MaintenancePriceConfig({ service, onConfigured }: { service: Service; o
       <div className="mt-3 flex flex-wrap gap-2">
         <input className="field min-w-[140px] flex-1" inputMode="decimal" value={value} onChange={(e) => setValue(e.target.value)} placeholder="Ex.: 60,00" aria-label="Preço de manutenção da técnica" />
         <button type="button" className="btn btn-sm btn-outline" disabled={pending} onClick={() => startTransition(async () => {
-          const result = await setMaintenancePriceAction(service.id, value);
+          const result = await safeAction(() => setMaintenancePriceAction(service.id, value));
           if (result.ok) { toast.success("Preço de manutenção configurado."); onConfigured(String((result.data as { maintenance_price?: string })?.maintenance_price ?? value)); router.refresh(); }
           else toast.error(result.error);
         })}>{pending ? "Salvando…" : "Salvar preço da técnica"}</button>
