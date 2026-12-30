@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Clock, MapPin, XCircle, Check, UserX } from "lucide-react";
+import { Clock, MapPin, XCircle, Check, UserX, RotateCcw } from "lucide-react";
 import { appointmentResult } from "@/lib/finance";
 import { formatBRL } from "@/lib/money";
 import { fmtDate } from "@/lib/dates";
@@ -44,10 +44,9 @@ export function AppointmentCard({ appointment: a, s, compact }: { appointment: A
             <span className="flex items-center gap-1"><MapPin size={12} /> {LOCATION_LABEL[a.location]}</span>
             <span className="tabular">{formatBRL(a.price)}</span>
           </div>
-          {compact && (
-            <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-[var(--muted)]">
-              <span>Valor pago: <strong className="tabular text-[var(--foreground)]">{formatBRL(a.is_courtesy ? "0.00" : a.paid_amount ?? "0.00")}</strong></span>
-              <span>Status: {STATUS_LABEL[a.status]}</span>
+          {compact && a.status === "concluido" && (
+            <div className="mt-2 text-xs text-[var(--muted)]">
+              Valor recebido: <strong className="tabular text-[var(--foreground)]">{formatBRL(a.is_courtesy ? "0.00" : a.paid_amount ?? "0.00")}</strong>
             </div>
           )}
           {a.notes && <p className="mt-2 rounded-lg bg-[var(--surface-2)] px-3 py-2 text-xs text-[var(--muted)]">{a.notes}</p>}
@@ -71,6 +70,10 @@ export function AppointmentCard({ appointment: a, s, compact }: { appointment: A
             <ActionButton action={setAppointmentStatusAction.bind(null, a.id, "nao_compareceu")} label="Não compareceu" variant="ghost" icon={UserX} confirmMessage="Marcar como não compareceu?" successMessage="Ausência registrada." />
           </>}
           {a.status === "concluido" && <AppointmentDetail appointment={a} clientName={client?.full_name ?? "Cliente"} />}
+          {(a.status === "cancelado" || a.status === "nao_compareceu") && (
+            <ActionButton action={setAppointmentStatusAction.bind(null, a.id, "agendado")} label="Reativar" icon={RotateCcw}
+              confirmMessage="Reativar este agendamento? Ele voltará a aparecer como agendado." successMessage="Agendamento reativado." />
+          )}
         </div>
       )}
     </div>

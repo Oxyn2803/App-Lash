@@ -1,9 +1,12 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireSession, signIn as authSignIn, signOut as authSignOut } from "@/lib/auth";
+import { dataMode } from "@/lib/db";
+import { createClient } from "@/lib/supabase/server";
 import * as domain from "@/lib/services/mutations";
 import { getSnapshot } from "@/lib/services/snapshot";
 import { DomainError } from "@/lib/db/types";
@@ -56,6 +59,43 @@ export async function loginAction(email: string, password: string): Promise<Acti
 export async function logoutAction() {
   await authSignOut();
   redirect("/login");
+}
+
+/** Endereço de retorno do e-mail de recuperação, restrito a hosts conhecidos. */
+async function recoveryRedirect(): Promise<string | null> {
+  const h = await headers();
+  const host = h.get("x-forwarded-host") ?? h.get("host") ?? "";
+  const proto = h.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https");
+  if (!/^(app-lash-lovat\.vercel\.app|localhost:3000|[\w-]+\.e2b\.app)(:\d+)?$/.test(host)) return null;
+  return `${proto}://${host}/auth/callback?proximo=/redefinir-senha`;
+}
+
+/** Recuperação de senha do Supabase Auth (somente para o e-mail administrativo autorizado). */
+export async function requestPasswordResetAction(email: string): Promise<ActionResult> {
+  const parsed = z.object({ email: z.email("E-mail inválido.") }).safeParse({ email });
+  if (!parsed.success) return fail(parsed.error);
+  // Resposta genérica: não revela se o e-mail existe ou é o autorizado.
+  const generic = { ok: true } as ActionResult;
+  const admin = (process.env.ADMIN_EMAIL || "").trim().toLowerCase();
+  if (dataMode() !== "supabase" || !admin || parsed.data.email.trim().toLowerCase() !== admin) return generic;
+  const redirectTo = await recoveryRedirect();
+  if (!redirectTo) return { ok: false, error: "Não foi possível iniciar a recuperação neste endereço." };
+  const supabase = await createClient();
+  const { error } = await supabase.auth.resetPasswordForEmail(admin, { redirectTo });
+  if (error) console.error("[action] resetPasswordForEmail", error.message);
+  return generic;
+}
+
+/** Troca de senha somente com sessão válida (link de recuperação ou conta autenticada). */
+export async function updatePasswordAction(password: string): Promise<ActionResult> {
+  const parsed = z.string().min(8, "A nova senha deve ter pelo menos 8 caracteres.").safeParse(password);
+  if (!parsed.success) return fail(parsed.error);
+  await requireSession();
+  if (dataMode() !== "supabase") return { ok: false, error: "Disponível apenas com Supabase Auth." };
+  const supabase = await createClient();
+  const { error } = await supabase.auth.updateUser({ password: parsed.data });
+  if (error) return { ok: false, error: "Não foi possível atualizar a senha. Solicite um novo link." };
+  return { ok: true };
 }
 
 /* -------------------------------- Clients -------------------------------- */
@@ -117,6 +157,7 @@ const appointmentSchema = z.object({
   duration_minutes: z.coerce.number().int().min(15).max(600),
   location: locationEnum,
   price: z.string().min(1),
+  payment_method: paymentEnum.nullable().optional(),
   notes: optionalStr,
   status: z.enum(["agendado", "confirmado"]),
   force: z.boolean().optional(),
@@ -127,7 +168,7 @@ export async function saveAppointmentAction(raw: unknown, id?: string): Promise<
   if (!parsed.success) return fail(parsed.error);
   const price = money(parsed.data.price);
   if (price === null) return { ok: false, error: "Preço combinado inválido." };
-  return run(() => domain.saveAppointment({ ...parsed.data, price }, id));
+  return run(() => domain.saveAppointment({ ...parsed.data, price, payment_method: parsed.data.payment_method ?? null }, id));
 }
 
 export async function setAppointmentStatusAction(id: string, status: "agendado" | "confirmado" | "concluido" | "cancelado" | "nao_compareceu") {

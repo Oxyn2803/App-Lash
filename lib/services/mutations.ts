@@ -102,6 +102,7 @@ export interface AppointmentInput {
   duration_minutes: number;
   location: AppointmentLocation;
   price: string;
+  payment_method?: PaymentMethod | null;
   notes: string | null;
   status: "agendado" | "confirmado";
   force?: boolean;
@@ -113,9 +114,14 @@ export async function saveAppointment(input: AppointmentInput, id?: string): Pro
   if (!client) throw new DomainError("Selecione uma cliente válida.");
   const service = byId(s.services, input.service_id);
   if (!service) throw new DomainError("Selecione um serviço válido.");
+  // Validação no servidor: o tipo do atendimento deve ser compatível com o serviço escolhido.
+  if (input.appointment_type === "removal" ? service.kind !== "remocao" : service.kind !== "aplicacao")
+    throw new DomainError("A técnica selecionada não corresponde ao tipo de atendimento.");
   const end_time = addMinutesToTime(input.start_time, input.duration_minutes);
   if (timeToMinutes(end_time) <= timeToMinutes(input.start_time)) throw new DomainError("Horário final inválido.");
-  if (toCents(input.price) < 0) throw new DomainError("Preço combinado inválido.");
+  // Cortesias são aplicações gratuitas: nenhum valor combinado é presumido.
+  const agreedPrice = input.appointment_type === "complimentary" ? "0.00" : input.price;
+  if (toCents(agreedPrice) < 0) throw new DomainError("Preço combinado inválido.");
   // Manutenção nunca usa silenciosamente o preço de aplicação: exige preço configurado na técnica.
   if (input.appointment_type === "maintenance" && !service.maintenance_price)
     throw new DomainError(`Preço de manutenção não configurado para ${service.name}. Configure o valor em Serviços antes de agendar.`);
@@ -141,7 +147,8 @@ export async function saveAppointment(input: AppointmentInput, id?: string): Pro
     service_id: service.id,
     service_name: service.name,
     service_kind: serviceKindForType(input.appointment_type),
-    price: input.price,
+    price: agreedPrice,
+    payment_method: input.payment_method ?? null,
     is_courtesy: input.appointment_type === "complimentary",
     date: input.date,
     start_time: input.start_time,
@@ -152,7 +159,7 @@ export async function saveAppointment(input: AppointmentInput, id?: string): Pro
   };
   if (id) return repo().update("appointments", id, data);
   return repo().insert("appointments", {
-    ...data, payment_method: null, paid_amount: null,
+    ...data, paid_amount: null,
     direct_cost: "0.00", studio_share: "0.00", completed_at: null, cancelled_at: null,
   });
 }
@@ -162,6 +169,9 @@ export async function setAppointmentStatus(id: string, status: AppointmentStatus
   const apt = byId(s.appointments, id);
   if (!apt) throw new DomainError("Agendamento não encontrado.");
   if (apt.status === "concluido" && status !== "concluido") throw new DomainError("Atendimento já concluído.");
+  // Conclusão somente pelo fluxo financeiro (completeAppointment): evita atendimento
+  // "concluído" sem receita, parte do estúdio, fidelidade e indicação registrados.
+  if (status === "concluido") throw new DomainError("Use a opção Concluir para registrar o pagamento deste atendimento.");
   const patch: Partial<Appointment> = { status };
   if (status === "cancelado" || status === "nao_compareceu") patch.cancelled_at = nowISO();
   else patch.cancelled_at = null;
@@ -194,13 +204,17 @@ export async function completeAppointment(id: string, input: CompletionInput) {
   if (!client) throw new DomainError("Cliente do agendamento não encontrada.");
   // Cortesias são definidas pelo tipo do atendimento ou pela opção de resgate na conclusão.
   const courtesy = input.is_courtesy || apt.appointment_type === "complimentary";
-  const paid = courtesy ? "0.00" : input.paid_amount;
+  const existingRevenue = s.transactions.find((t) => t.appointment_id === apt.id && t.type === "receita" && !t.voided);
+  // Se já havia receita ativa vinculada, ela é a fonte da verdade (sem duplicar lançamentos).
+  const paid = courtesy ? "0.00" : existingRevenue?.amount ?? input.paid_amount;
   if (toCents(paid) < 0) throw new DomainError("Valor recebido inválido.");
-  const share = studioShareFor(apt, s.settings.studio_percentage);
+  // Cortesia nunca gera participação do estúdio (não há receita a dividir).
+  const share = courtesy ? "0.00" : studioShareFor(apt, s.settings.studio_percentage);
   const stamp = nowISO();
 
-  // 1) Receita: cortesias NÃO geram receita recebida.
-  if (!courtesy && toCents(paid) > 0) {
+  // 1) Receita: cortesias NÃO geram receita recebida; evita lançamento duplicado.
+  if (courtesy && existingRevenue) await repo().update("transactions", existingRevenue.id, { voided: true });
+  if (!courtesy && toCents(paid) > 0 && !existingRevenue) {
     const label = APPOINTMENT_TYPE_LABEL[apt.appointment_type];
     await repo().insert("transactions", {
       type: "receita", category: label,

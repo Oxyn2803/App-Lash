@@ -12,17 +12,21 @@ import { ActionButton } from "@/components/action-buttons";
 import { redeemCreditAction, setReferralStatusAction } from "@/app/actions";
 import { ReferralForm } from "@/components/forms/referral-form";
 import { ReturnMessage } from "@/components/return-message";
+import { readParams, type SearchParams } from "@/lib/search-params";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Fidelidade" };
 
-export default async function FidelidadePage() {
+export default async function FidelidadePage({ searchParams }: { searchParams: SearchParams }) {
+  const p = await readParams(searchParams);
   const s = await getSnapshot();
   const clients = s.clients.filter((c) => c.status === "ativo").sort((a, b) => a.full_name.localeCompare(b.full_name, "pt-BR"));
   const progress = clients.map((c) => loyaltyProgress(s, c.id)).filter((x) => x !== null);
   const creditos = s.loyalty_records.filter((r) => r.kind === "credito").sort((a, b) => b.created_at.localeCompare(a.created_at));
   const disponiveis = creditos.filter((c) => !c.used_at).length;
   const retorno = returnClients(s).filter((r) => r.situacao !== "recente");
+  const janela = ["na-janela", "atrasada"].includes(p.janela) ? p.janela : "todos";
+  const retornoFiltrado = janela === "todos" ? retorno : retorno.filter((r) => r.situacao === janela);
   const validas = s.referrals.filter((r) => r.status === "valida").length;
 
   return (
@@ -120,9 +124,16 @@ export default async function FidelidadePage() {
           <Info size={14} className="mt-0.5 shrink-0" />
           <p>A decisão de entrar em contato é sempre da administradora. Use o botão de WhatsApp para abrir uma conversa com a mensagem pronta, editável antes do envio. <Link href="/configuracoes" className="font-semibold text-[var(--primary)]">Ajustar intervalo e mensagem</Link></p>
         </div>
-        {retorno.length === 0 ? <EmptyState title="Nenhuma cliente pendente" description="Todas as clientes estão fora da janela de retorno." /> : (
+        <div className="mx-5 mb-3 flex flex-wrap gap-2" role="group" aria-label="Filtrar por período de retorno">
+          {[{ v: "todos", l: `Todas (${retorno.length})` }, { v: "na-janela", l: `Na janela (${retorno.filter((r) => r.situacao === "na-janela").length})` },
+            { v: "atrasada", l: `Atrasadas (${retorno.filter((r) => r.situacao === "atrasada").length})` }].map((o) => (
+            <Link key={o.v} href={o.v === "todos" ? "/fidelidade" : `/fidelidade?janela=${o.v}`}
+              className={`btn btn-sm ${janela === o.v ? "btn-primary" : "btn-outline"}`}>{o.l}</Link>
+          ))}
+        </div>
+        {retornoFiltrado.length === 0 ? <EmptyState title="Nenhuma cliente neste filtro" description={janela === "todos" ? "Todas as clientes estão fora da janela de retorno." : "Altere o filtro para ver outras clientes."} /> : (
           <ul className="divide-y divide-[var(--border)] border-t border-[var(--border)]">
-            {retorno.map((r) => (
+            {retornoFiltrado.map((r) => (
               <li key={r.client.id} className="flex flex-wrap items-center gap-2 px-5 py-3">
                 <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--warning-soft)] text-[var(--warning)]"><MessageCircle size={15} /></span>
                 <div className="min-w-0 flex-1"><Link href={`/clientes/${r.client.id}`} className="truncate text-sm font-medium hover:underline">{r.client.full_name}</Link>

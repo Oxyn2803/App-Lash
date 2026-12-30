@@ -1,7 +1,7 @@
 import "server-only";
 import { add, fromCents, sum } from "@/lib/money";
 import { appointmentResult, studioShareFor } from "@/lib/finance";
-import { daysSince, monthRange, todayISO, weekRange } from "@/lib/dates";
+import { daysSince, fmtDate, isoDate, monthRange, parseDate, shiftDate, todayISO, weekRange } from "@/lib/dates";
 import { STATUS_LABEL, type Appointment, type AppointmentType, type Client, type Referral, type Service, type Transaction } from "@/lib/types";
 import type { Snapshot } from "./snapshot";
 import { byId } from "./snapshot";
@@ -62,7 +62,17 @@ export function financialSummary(s: Snapshot, p: Period): FinancialSummary {
   const receitas = tx.filter(revenue);
   const despesas = tx.filter(expense);
   const concluidos = s.appointments.filter((a) => a.status === "concluido" && inPeriod(a.date, p));
-  const parteEstudio = sum(concluidos.map((a) => studioShareFor(a, s.settings.studio_percentage)));
+  // Usa o valor histórico gravado na conclusão (não recalcula com o percentual atual) e
+  // somente quando ainda existe receita ativa vinculada: cortesias e receitas estornadas
+  // não podem gerar "parte do estúdio" sem contrapartida de faturamento.
+  const comReceitaAtiva = new Set(
+    s.transactions.filter(revenue).map((t) => t.appointment_id).filter((id): id is string => Boolean(id)),
+  );
+  const parteEstudio = sum(
+    concluidos
+      .filter((a) => !a.is_courtesy && comReceitaAtiva.has(a.id))
+      .map((a) => a.studio_share ?? studioShareFor(a, s.settings.studio_percentage)),
+  );
   const diretos = sum(despesas.filter((t) => t.cost_scope === "direto").map((t) => t.amount));
   const gerais = sum(despesas.filter((t) => t.cost_scope !== "direto").map((t) => t.amount));
   const faturamento = sum(receitas.map((t) => t.amount));
@@ -179,6 +189,34 @@ export function loyaltyProgress(s: Snapshot, clientId: string): LoyaltyProgress 
   };
 }
 
+/** Evolução real de faturamento por mês (sem valores fictícios: meses sem lançamento = 0). */
+export interface RevenuePoint { key: string; label: string; total: string }
+export function revenueEvolution(s: Snapshot, months = 6): RevenuePoint[] {
+  const base = parseDate(todayISO());
+  const out: RevenuePoint[] = [];
+  for (let i = months - 1; i >= 0; i--) {
+    const d = new Date(base.getFullYear(), base.getMonth() - i, 1);
+    const [from, to] = monthRange(isoDate(d));
+    const total = sum(s.transactions.filter((t) => revenue(t) && t.date >= from && t.date <= to).map((t) => t.amount));
+    out.push({ key: isoDate(d).slice(0, 7), label: fmtDate(isoDate(d), "MMM/yy"), total: fromCents(total) });
+  }
+  return out;
+}
+
+/** Clientes cadastradas mais recentemente (ordem real de `joined_at`/`created_at`). */
+export function recentClients(s: Snapshot, limit = 5): Client[] {
+  return s.clients.slice().sort((a, b) =>
+    `${b.joined_at}${b.created_at}`.localeCompare(`${a.joined_at}${a.created_at}`) || a.full_name.localeCompare(b.full_name, "pt-BR"),
+  ).slice(0, limit);
+}
+
+/** Início da janela de manutenção prevista a partir do último procedimento relevante. */
+export function nextMaintenanceForecast(s: Snapshot, clientId: string): string | null {
+  const last = lastProcedure(s, clientId);
+  if (!last) return null;
+  return shiftDate(last.date, s.settings.return_min_days);
+}
+
 export interface ClientProfile {
   appointments: Appointment[];
   aplicacoes: Appointment[];
@@ -190,6 +228,7 @@ export interface ClientProfile {
   ultimaAplicacao: Appointment | undefined;
   ultimaManutencao: Appointment | undefined;
   loyalty: LoyaltyProgress | null;
+  proximaManutencaoPrevista: string | null;
   referrals: { asReferrer: Referral[]; asReferred: Referral[] };
 }
 
@@ -205,11 +244,14 @@ export function clientProfile(s: Snapshot, clientId: string): ClientProfile | nu
     manutencoes: appointments.filter((a) => a.appointment_type === "maintenance"),
     remocoes: appointments.filter((a) => a.appointment_type === "removal"),
     cortesias: appointments.filter((a) => a.appointment_type === "complimentary" || a.is_courtesy),
-    transactions: s.transactions.filter((t) => t.client_id === clientId && revenue(t) && inPeriod(t.date, resolvePeriod("ano", `${todayISO().slice(0, 4)}-01-01`, `${todayISO().slice(0, 4)}-12-31`))).sort((a, b) => b.date.localeCompare(a.date)),
+    // Histórico financeiro completo da cliente (não apenas o ano corrente).
+    transactions: s.transactions.filter((t) => t.client_id === clientId && revenue(t))
+      .sort((a, b) => `${b.date}${b.created_at}`.localeCompare(`${a.date}${a.created_at}`)),
     totalPago: fromCents(sum(s.transactions.filter((t) => t.client_id === clientId && revenue(t)).map((t) => t.amount))),
     ultimaAplicacao: done.find((a) => a.appointment_type === "application" || a.appointment_type === "complimentary"),
     ultimaManutencao: done.find((a) => a.appointment_type === "maintenance"),
     loyalty: loyaltyProgress(s, clientId),
+    proximaManutencaoPrevista: nextMaintenanceForecast(s, clientId),
     referrals: {
       asReferrer: s.referrals.filter((r) => r.referrer_client_id === clientId),
       asReferred: s.referrals.filter((r) => r.referred_client_id === clientId),

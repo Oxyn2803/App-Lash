@@ -59,7 +59,7 @@ export function BottomNav() {
           const active = href === "/" ? pathname === "/" : pathname.startsWith(href);
           return (
             <Link key={href} href={href} className={cn(
-              "flex min-h-[58px] flex-col items-center justify-center gap-1 px-1 text-[10px] font-medium",
+              "flex min-h-[64px] flex-col items-center justify-center gap-1 px-1 text-[11px] font-medium",
               active ? "text-[var(--primary)]" : "text-[var(--muted)]",
             )}>
               <Icon size={20} strokeWidth={active ? 2.3 : 1.8} />

@@ -3,7 +3,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { getSnapshot } from "@/lib/services/snapshot";
 import { fmtDate, fmtLongDate, monthLabel, monthRange, shiftDate, todayISO, weekRange, isoDate, parseDate, addDays } from "@/lib/dates";
 import { APPOINTMENT_TYPE_LABEL, type Appointment } from "@/lib/types";
-import { PageHeader } from "@/components/page-header";
+import { PageHeader, SectionTitle } from "@/components/page-header";
 import { EmptyState } from "@/components/empty-state";
 import { Badge } from "@/components/ui/misc";
 import { AppointmentForm } from "@/components/forms/appointment-form";
@@ -49,7 +49,11 @@ export default async function AgendaPage({ searchParams }: { searchParams: Searc
       </div>
 
       {view === "mes" ? (
-        <MonthGrid days={days} appointments={appointments} />
+        <>
+          {/* No iPhone, a grade de 7 colunas ficaria compacta demais: lista de dias primeiro. */}
+          <div className="sm:hidden"><MonthList days={days} appointments={appointments} /></div>
+          <div className="hidden sm:block"><MonthGrid days={days} appointments={appointments} /></div>
+        </>
       ) : (
         <div className="space-y-5">
           {days.map((day) => {
@@ -77,6 +81,37 @@ export default async function AgendaPage({ searchParams }: { searchParams: Searc
   );
 }
 
+function MonthList({ days, appointments }: { days: string[]; appointments: Appointment[] }) {
+  const withItems = days.filter((day) => appointments.some((a) => a.date === day));
+  return (
+    <div className="card overflow-hidden">
+      <div className="flex items-center justify-between gap-2 px-4 py-3">
+        <SectionTitle title="Dias com atendimentos" description={`${withItems.length} dia(s) no mês`} />
+      </div>
+      {withItems.length === 0 ? <EmptyState title="Mês livre" description="Nenhum atendimento agendado neste mês." /> : (
+        <ul className="divide-y divide-[var(--border)] border-t border-[var(--border)]">
+          {withItems.map((day) => {
+            const list = appointments.filter((a) => a.date === day);
+            return (
+              <li key={day}>
+                <Link href={`/agenda?view=dia&data=${day}`} className="flex min-h-[60px] items-center gap-3 px-4 py-3">
+                  <span className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-sm font-semibold tabular",
+                    day === todayISO() ? "bg-[var(--primary)] text-[var(--primary-foreground)]" : "bg-[var(--surface-2)]")}>{Number(day.slice(8))}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm font-medium">{fmtDate(day, "EEEE, d 'de' MMM")}</span>
+                    <span className="block truncate text-xs text-[var(--muted)]">{list.map((a) => `${a.start_time} ${APPOINTMENT_TYPE_LABEL[a.appointment_type]} · ${a.service_name}`).join(" · ")}</span>
+                  </span>
+                  <Badge tone="primary">{list.length}</Badge>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 function MonthGrid({ days, appointments }: { days: string[]; appointments: Appointment[] }) {
   const first = parseDate(days[0]);
   const pad = (first.getDay() + 6) % 7; // segunda como primeiro dia
@@ -91,12 +126,12 @@ function MonthGrid({ days, appointments }: { days: string[]; appointments: Appoi
         {cells.map((day, i) => {
           const list = day ? appointments.filter((a) => a.date === day) : [];
           return (
-            <div key={i} className={cn("min-h-[64px] border-b border-r border-[var(--border)] p-1.5 sm:min-h-[96px] sm:p-2", !day && "bg-[var(--surface-2)]/50")}>
+            <div key={i} className={cn("min-h-[96px] border-b border-r border-[var(--border)] p-2", !day && "bg-[var(--surface-2)]/50")}>
               {day && <>
                 <Link href={`/agenda?view=dia&data=${day}`} className={cn("inline-flex h-6 w-6 items-center justify-center rounded-full text-xs tabular", day === todayISO() ? "bg-[var(--primary)] font-bold text-white" : "hover:bg-[var(--surface-2)]")}>{Number(day.slice(8))}</Link>
                 <div className="mt-1 space-y-1">
                   {list.slice(0, 3).map((a) => (
-                    <Link key={a.id} href={`/agenda?view=dia&data=${day}`} className={cn("block truncate rounded-md px-1 py-0.5 text-[9px] font-medium sm:text-[11px]",
+                    <Link key={a.id} href={`/agenda?view=dia&data=${day}`} className={cn("block truncate rounded-md px-1 py-0.5 text-[11px] font-medium",
                       a.status === "cancelado" || a.status === "nao_compareceu" ? "bg-[var(--danger-soft)] text-[var(--danger)] line-through" :
                       a.status === "concluido" ? "bg-[var(--success-soft)] text-[var(--success)]" : "bg-[var(--primary-soft)] text-[var(--primary)]")}>
                       {a.start_time} {APPOINTMENT_TYPE_LABEL[a.appointment_type]} · {a.service_name}

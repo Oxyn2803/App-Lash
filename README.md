@@ -19,7 +19,9 @@ npm run dev
 - **Desenvolvimento local (sem Supabase):** `LOCAL_MODE=1` + `ADMIN_PASSWORD` + `ADMIN_EMAIL`. Nesse modo os dados ficam em `.data/local-db.json`, o login é local e um aviso aparece no topo. Nunca use esse modo em produção.
 - Sem nenhuma configuração, a tela de login mostra as instruções de configuração — nenhum dado fictício é exibido.
 
-Scripts: `npm run dev`, `npm run build`, `npm run start`, `npm run typecheck`, `npm run lint`, `npm test` (testes de domínio com `tsx --test`, banco temporário em `.data/test-db.json`).
+Scripts: `npm run dev`, `npm run build`, `npm run start`, `npm run typecheck`, `npm run lint`, `npm test` (11 testes de domínio com `tsx --test`, banco temporário em `.data/test-db.json`).
+
+A auditoria completa, com problemas por prioridade, correções, testes e pendências, está em [`AUDITORIA.md`](AUDITORIA.md).
 
 ## Estrutura
 
@@ -27,14 +29,16 @@ Scripts: `npm run dev`, `npm run build`, `npm run start`, `npm run typecheck`, `
 app/
   actions.ts                 # Server Actions com validação Zod + autorização
   (app)/                     # layout protegido + 7 páginas
-  login/                     # acesso administrativo
+  login/                     # acesso administrativo (com recuperação de senha)
+  redefinir-senha/           # definição de nova senha via link do Supabase Auth
+  auth/callback/             # troca do código PKCE por sessão
 components/                  # UI shadcn-like, navegação e formulários
 lib/
   auth.ts                    # sessão (Supabase Auth ou local, HMAC)
   db/                        # repositório: adaptadores Supabase e local
   services/                  # regras de negócio e métricas
   money.ts, dates.ts         # centavos inteiros e datas no fuso America/Sao_Paulo
-supabase/migrations/         # schema, índices, RLS, gatilhos + 0002 (preços e tipos)
+supabase/migrations/         # schema, índices, RLS, gatilhos + 0002 (preços/tipos) + 0004 (integridade)
 supabase/APLICAR_NO_SUPABASE.sql  # SQL completo para o SQL Editor
 tests/                       # testes de domínio (node:test)
 public/                      # manifest, ícones e service worker (PWA)
@@ -59,8 +63,8 @@ Todos os indicadores do Dashboard e do Financeiro são calculados a partir dos l
 
 ## Segurança
 
-Autenticação obrigatória, uma única conta administrativa (`ADMIN_EMAIL`), cadastro público bloqueado também por gatilho no `auth.users`, RLS em todas as tabelas privadas, validação no servidor, chaves secretas apenas no servidor (sem service role), proteção de rotas no servidor e `proxy.ts` para renovação de sessão. Detalhes em [`supabase/README.md`](supabase/README.md).
+Autenticação obrigatória, uma única conta administrativa (`ADMIN_EMAIL`), recuperação de senha por link do Supabase Auth (somente para o e-mail autorizado; exige SMTP/e-mail configurado no Supabase), cadastro público bloqueado também por gatilho no `auth.users`, RLS em todas as tabelas privadas, validação no servidor, chaves secretas apenas no servidor (sem service role), proteção de rotas no servidor e `proxy.ts` para renovação de sessão. Detalhes em [`supabase/README.md`](supabase/README.md).
 
 ## PWA / iPhone
 
-Manifest, ícones, service worker (navegação sempre pela rede) e instruções de instalação em Configurações. Interface com navegação inferior no iPhone, sidebar no desktop, alvos de toque ≥ 44px, inputs `font-size: 16px` (sem zoom automático), safe-area, estados vazios e feedback por toast.
+Manifest, ícones, service worker (navegação sempre pela rede), página offline em pt-BR e instruções de instalação em Configurações. Interface com navegação inferior no iPhone, sidebar no desktop, alvos de toque ≥ 44px, inputs `font-size: 16px` (sem zoom automático), safe-area, estados vazios e feedback por toast.

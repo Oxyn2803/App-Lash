@@ -32,7 +32,7 @@ export function useActionForm({ successMessage = "Salvo com sucesso.", onSuccess
 
 export function FormError({ error }: { error: string | null }) {
   if (!error) return null;
-  return <div className="rounded-xl border border-[var(--danger)]/30 bg-[var(--danger-soft)] px-3 py-2 text-sm text-[var(--danger)]">{error}</div>;
+  return <div role="alert" className="rounded-xl border border-[var(--danger)]/30 bg-[var(--danger-soft)] px-3 py-2 text-sm text-[var(--danger)]">{error}</div>;
 }
 
 export function ConflictNotice({ message, onConfirm, pending }: { message: string; onConfirm: () => void; pending: boolean }) {

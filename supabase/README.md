@@ -21,9 +21,10 @@ Configuração local (arquivo `.env.local`, **ignorado pelo Git**): `NEXT_PUBLIC
 O SQL completo para executar no SQL Editor está em **[`APLICAR_NO_SUPABASE.sql`](APLICAR_NO_SUPABASE.sql)** (união das duas migrações, na ordem). Fontes individuais:
 
 - `migrations/0001_init.sql` — 8 tabelas, índices, `NUMERIC(12,2)`, integridade, gatilhos de `updated_at`, RLS, políticas, gatilhos de segurança e catálogo oficial.
+- `migrations/0004_auditoria_integridade.sql` — índice único de receita ativa por atendimento e `CHECK`s `NOT VALID` (conclusão com carimbo, cortesia sem parte do estúdio). Aditiva, aplicada ao projeto.
 - `migrations/0002_maintenance_and_pricing.sql` — colunas `appointment_type` (appointments/transactions), `CHECK`s, backfill, preços oficiais de aplicação/manutenção, `resgate` em fidelidade e mensagem padrão. Aditiva, sem destruir dados.
 
-**Já executadas** neste projeto pelo Builder: `0001_init_duda_lash` (`20261230064123`), `0002_maintenance_and_pricing` (`20261230064145`) e `0003_create_single_admin_user`. Não reaplique o SQL completo no projeto atual.
+**Já executadas** neste projeto pelo Builder: `0001_init_duda_lash` (`20261230064123`), `0002_maintenance_and_pricing` (`20261230064145`) e `0003_create_single_admin_user` e `0004_auditoria_integridade`. Não reaplique o SQL completo no projeto atual.
 
 Tabelas: `profiles`, `business_settings` (configurações), `clients` (clientes), `services` (serviços/preços), `appointments` (agendamentos), `transactions` (financeiro), `loyalty_records` (fidelidade), `referrals` (indicações). Todas com RLS ativo; `NUMERIC(12,2)` em todos os valores monetários; `appointments.price`, `service_name` e `service_kind` são snapshots históricos.
 
@@ -76,3 +77,13 @@ Login: `carlosgabrielsilvasantos206@gmail.com` com a senha temporária registrad
 ## 6. Modo local de desenvolvimento
 
 Sem as variáveis do Supabase, defina `LOCAL_MODE=1`, `ADMIN_PASSWORD` e `ADMIN_EMAIL` para usar `.data/local-db.json` (apenas desenvolvimento/preview). Ao configurar o Supabase, o modo local é automaticamente ignorado — inclusive em produção.
+
+
+## 7. Auditoria de dezembro de 2026
+
+Auditoria completa em [`../AUDITORIA.md`](../AUDITORIA.md). Resumo do que mudou no banco e na integridade:
+
+- Migração aditiva `0004_auditoria_integridade` aplicada: `idx_transactions_unique_active_revenue` (uma receita ativa por atendimento), `appointments_completion_stamp_check` e `appointments_courtesy_no_studio_check` (`NOT VALID`: não valida nem altera registros antigos). **Nenhuma política RLS foi alterada ou desativada**, nenhuma tabela foi recriada e nenhum dado foi apagado.
+- Verificações reais via conector: leitura/gravação autenticada com JOIN, `23505` ao tentar receita duplicada, `23514` ao tentar concluir sem carimbo, `42501` para `anon` e para usuário autenticado sem perfil admin.
+- **Dados reais preservados:** durante a auditoria já existiam registros criados pelo uso do sistema (cliente e receita); os registros de teste foram removidos por ID, sem qualquer `TRUNCATE`, `DELETE` em massa ou purga de tabelas.
+- Ficam como configuração pendente do painel do Supabase: SMTP/e-mail para recuperação de senha, CAPTCHA, política de senha mais forte e backups automáticos do plano. A recuperação de senha implementada responde de forma genérica e só envia link para `ADMIN_EMAIL`; a entrega depende do e-mail do projeto estar configurado.

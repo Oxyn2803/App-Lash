@@ -6,7 +6,7 @@ export function PageHeader({ eyebrow, title, description, actions, className }: 
   return (
     <div className={cn("mb-6 flex flex-wrap items-end justify-between gap-3", className)}>
       <div className="min-w-0">
-        {eyebrow && <p className="mb-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-[var(--primary)]">{eyebrow}</p>}
+        {eyebrow && <p className="mb-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-[var(--primary)]">{eyebrow}</p>}
         <h1 className="font-display text-[26px] leading-tight sm:text-3xl">{title}</h1>
         {description && <p className="mt-1 text-sm text-[var(--muted)]">{description}</p>}
       </div>

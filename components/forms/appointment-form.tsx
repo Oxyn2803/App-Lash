@@ -78,7 +78,8 @@ export function AppointmentFields({ clients, services, appointment, defaultDate,
     return {
       appointment_type: type, client_id: f.get("client_id"), service_id: f.get("service_id"),
       date: f.get("date"), start_time: f.get("start_time"), duration_minutes: Number(f.get("duration_minutes")),
-      location: f.get("location"), price: f.get("price"), notes: f.get("notes"), status: f.get("status"),
+      location: f.get("location"), price: f.get("price"), payment_method: f.get("payment_method") || null,
+      notes: f.get("notes"), status: f.get("status"),
     };
   }
 
@@ -123,6 +124,10 @@ export function AppointmentFields({ clients, services, appointment, defaultDate,
         </FieldWrap>
         <FieldWrap label="Valor (R$) *" hint="Preço combinado: editável e preservado no histórico.">
           <Input name="price" inputMode="decimal" value={price.replace(".", ",")} onChange={(e) => setPrice(e.target.value)} placeholder="0,00" required />
+        </FieldWrap>
+        <FieldWrap label="Forma de pagamento" hint="Opcional: pode ser confirmada na conclusão.">
+          <Select name="payment_method" defaultValue={appointment?.payment_method ?? ""} placeholder="Não informada"
+            options={Object.entries(PAYMENT_LABEL).map(([value, label]) => ({ value, label }))} />
         </FieldWrap>
         <FieldWrap label="Status">
           <Select name="status" defaultValue={appointment?.status === "confirmado" ? "confirmado" : "agendado"}
@@ -235,7 +240,7 @@ function CompleteFields({ appointment, availableCredits, close }: { appointment:
           <Input name="paid_amount" inputMode="decimal" defaultValue={appointment.price.replace(".", ",")} disabled={courtesy} required={!courtesy} />
         </FieldWrap>
         <FieldWrap label="Forma de pagamento">
-          <Select name="payment_method" defaultValue="pix" options={Object.entries(PAYMENT_LABEL).map(([value, label]) => ({ value, label }))} />
+          <Select name="payment_method" defaultValue={appointment.payment_method ?? "pix"} options={Object.entries(PAYMENT_LABEL).map(([value, label]) => ({ value, label }))} />
         </FieldWrap>
         <FieldWrap label="Custo direto de materiais (R$)" hint="Descontado apenas deste procedimento.">
           <Input name="direct_cost" inputMode="decimal" defaultValue="0,00" />

@@ -66,6 +66,8 @@ export default async function ClientProfilePage({ params }: { params: Promise<{ 
             <Info icon={UserRound} label="Status" value={client.status === "ativo" ? "Ativa" : "Arquivada"} />
             <Info icon={CalendarDays} label="Último procedimento" value={daysSince(profile.ultimaAplicacao?.date ?? profile.ultimaManutencao?.date ?? null) !== null
               ? `${daysSince(profile.ultimaAplicacao?.date ?? profile.ultimaManutencao?.date ?? null)} dias` : "—"} />
+            <Info icon={CalendarDays} label="Próxima manutenção prevista" value={profile.proximaManutencaoPrevista
+              ? `${fmtDate(profile.proximaManutencaoPrevista)} (janela de ${s.settings.return_min_days} a ${s.settings.return_max_days} dias)` : "Sem procedimento registrado"} />
           </dl>
           {client.notes && <div className="mt-4 rounded-xl bg-[var(--surface-2)] p-3 text-sm text-[var(--muted)]"><strong className="text-[var(--foreground)]">Observações: </strong>{client.notes}</div>}
         </section>
@@ -141,7 +143,7 @@ export default async function ClientProfilePage({ params }: { params: Promise<{ 
       </section>
 
       <section className="mt-5">
-        <SectionTitle title="Valores pagos" description="Receitas registradas desta cliente" />
+        <SectionTitle title="Valores pagos" description="Histórico financeiro completo de receitas desta cliente" />
         {profile.transactions.length === 0 ? <div className="card"><EmptyState title="Nenhum pagamento" description="Os pagamentos registrados na conclusão aparecerão aqui." /></div> : (
           <div className="card overflow-hidden"><ul className="divide-y divide-[var(--border)]">
             {profile.transactions.map((t) => (

@@ -13,5 +13,6 @@ export async function readParams(sp: SearchParams) {
     status: first(p.status) ?? "todos",
     tipo: first(p.tipo) ?? "todos",
     atendimento: first(p.atendimento) ?? "todos",
+    janela: first(p.janela) ?? "todos",
   };
 }
