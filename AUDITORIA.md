@@ -68,7 +68,7 @@ Registro detalhado ao final do relatório entregue na conversa e neste arquivo (
 | Leitura/gravação real no Supabase + RLS | INSERT/SELECT com JOIN como admin; `23505` receita duplicada; `23514` conclusão sem carimbo; `42501` para `anon` e não-admin; **10 políticas e 8 tabelas com RLS intactas** |
 | HTTP das rotas autenticadas | 200 em `/`, `/agenda`, `/agenda?view=mes`, `/clientes`, `/servicos`, `/financeiro`, `/fidelidade`, `/fidelidade?janela=atrasada`, `/configuracoes`, `/redefinir-senha`, `/offline.html`; `/` sem sessão → 307 `/login` |
 | Login em modo Supabase | Página renderiza com "Esqueci minha senha" e botão de mostrar senha; `/redefinir-senha` sem sessão mostra link inválido |
-| Deploy de produção na Vercel | **`dpl_8UzDceMEeFz5f6yqA69WcRqJdEmL` (produção atual, `dfe4ce0`)**, além de `dpl_GAFPfWggnSqDrBBzrBeN4Z7ir2vz` e `dpl_4j2XzNDDcd3Kg5CcwWW1v6inxqDG`, `READY`/`PROMOTED`, alias `app-lash-lovat.vercel.app` atribuído; login e `/redefinir-senha` publicados verificados |
+| Deploy de produção na Vercel | **`dpl_5mETWyho97n1PAfbrnfDRddoPxR1` (produção atual, `2ae3694`)**, além de `dpl_8UzDceMEeFz5f6yqA69WcRqJdEmL`, `dpl_GAFPfWggnSqDrBBzrBeN4Z7ir2vz` e `dpl_4j2XzNDDcd3Kg5CcwWW1v6inxqDG`, `READY`/`PROMOTED`, alias `app-lash-lovat.vercel.app` atribuído; login e `/redefinir-senha` publicados verificados |
 
 **Dados reais preservados:** durante a auditoria havia uma cliente e uma receita criadas pelo uso do sistema. Os registros de teste foram apagados por ID específico; nenhuma exclusão em massa, `TRUNCATE` ou recriação de tabela foi executada.
 
@@ -89,7 +89,7 @@ Registro detalhado ao final do relatório entregue na conversa e neste arquivo (
 | `lib/money.ts` `decimalText()` + formulários | Defesa adicional: campos monetários aceitam número ou string sem quebrar a digitação; usado em agendamento, serviço, lançamento e configurações. |
 | `components/stale-deployment-guard.tsx` | Ouve falhas de carregamento de chunk/rede e mostra aviso recuperável com botão **Recarregar**, sem trocar a tela. |
 
-**Evidências (commit `dfe4ce0`, deploy `dpl_8UzDceMEeFz5f6yqA69WcRqJdEmL`):**
+**Evidências:** primeira correção em `dfe4ce0` (`dpl_8UzDceMEeFz5f6yqA69WcRqJdEmL`) trocou a tela genérica por uma fronteira pt-BR; a **causa foi eliminada em `2ae3694`**, publicado como `dpl_5mETWyho97n1PAfbrnfDRddoPxR1` (produção atual).
 
 - Typecheck/lint/build OK, **16/16 testes** (3 novos cobrindo a normalização NUMERIC e `decimalText`), 5 rotas autenticadas 200, árvore RSC com as novas fronteiras ativas.
 - **Reprodução controlada:** com os dados reais de produção replicados no banco local (preços numéricos como os do PostgREST), o clique em "Novo agendamento" gerava `TypeError: H.replace is not a function` e a tela de erro; após a correção, o mesmo teste em **build de produção** abre o formulário com `80,00`, envia e grava `"80.00"` (string), com zero erros e `/configuracoes`, `/servicos`, `/financeiro` e `/fidelidade` sem falhas.
