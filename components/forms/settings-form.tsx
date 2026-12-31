@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { saveSettingsAction } from "@/app/actions";
 import type { BusinessSettings } from "@/lib/types";
+import { decimalText } from "@/lib/money";
 import { FieldWrap, FormGrid, Input, Select, Textarea } from "./fields";
 import { FormError, SubmitButton, useActionForm } from "./use-action-form";
 import { Switch } from "@/components/ui/switch";
@@ -43,7 +44,7 @@ export function SettingsForm({ settings }: { settings: BusinessSettings }) {
       <SettingsSection title="Financeiro" description="A parte do estúdio é aplicada somente a atendimentos no estúdio.">
         <FormGrid>
           <FieldWrap label="Percentual do estúdio (%)" hint="Ex.: 50,00 = metade do valor bruto do atendimento.">
-            <Input name="studio_percentage" inputMode="decimal" defaultValue={Number(settings.studio_percentage).toFixed(2).replace(".", ",")} required />
+            <Input name="studio_percentage" inputMode="decimal" defaultValue={decimalText(Number(settings.studio_percentage).toFixed(2))} required />
           </FieldWrap>
         </FormGrid>
       </SettingsSection>
@@ -80,7 +81,7 @@ export function SettingsForm({ settings }: { settings: BusinessSettings }) {
               { value: "credito", label: "Crédito" }, { value: "outro", label: "Outro" },
             ]} />
           </FieldWrap>
-          <FieldWrap label="Valor do benefício (R$)"><Input name="referral_reward_value" inputMode="decimal" defaultValue={settings.referral_reward_value.replace(".", ",")} /></FieldWrap>
+          <FieldWrap label="Valor do benefício (R$)"><Input name="referral_reward_value" inputMode="decimal" defaultValue={decimalText(settings.referral_reward_value)} /></FieldWrap>
         </FormGrid>
         <FieldWrap label="Descrição do benefício">
           <Textarea name="referral_reward_description" defaultValue={settings.referral_reward_description ?? ""} placeholder="Ex.: R$ 20 de desconto na próxima manutenção" />

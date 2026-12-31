@@ -3,6 +3,7 @@ import { Pencil, Plus } from "lucide-react";
 import { saveServiceAction } from "@/app/actions";
 import { KIND_LABEL, type Service } from "@/lib/types";
 import { formatBRL } from "@/lib/money";
+import { decimalText } from "@/lib/money";
 import { FormDialog } from "./form-dialog";
 import { FieldWrap, FormGrid, Input, Select, Textarea } from "./fields";
 import { FormError, SubmitButton, useActionForm } from "./use-action-form";
@@ -48,7 +49,7 @@ export function ServiceFields({ service, close }: { service?: Service; close?: (
           <Input name="price" inputMode="decimal" defaultValue={service?.price ?? "0,00"} placeholder="0,00" required />
         </FieldWrap>
         <FieldWrap label="Manutenção (R$)" hint={service?.maintenance_price ? `Configurado: ${formatBRL(service.maintenance_price)}` : "Deixe em branco para não configurado."}>
-          <Input name="maintenance_price" inputMode="decimal" defaultValue={service?.maintenance_price?.replace(".", ",") ?? ""} placeholder="Não configurado" />
+          <Input name="maintenance_price" inputMode="decimal" defaultValue={decimalText(service?.maintenance_price)} placeholder="Não configurado" />
         </FieldWrap>
         <FieldWrap label="Duração (minutos)">
           <Input name="duration_minutes" type="number" inputMode="numeric" min={15} max={600} defaultValue={service?.duration_minutes ?? 90} required />

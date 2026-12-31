@@ -4,6 +4,7 @@ import { Pencil, Plus } from "lucide-react";
 import { saveTransactionAction } from "@/app/actions";
 import { todayISO, fmtDate } from "@/lib/dates";
 import { EXPENSE_CATEGORIES, LOCATION_LABEL, PAYMENT_LABEL, type Appointment, type Transaction } from "@/lib/types";
+import { decimalText } from "@/lib/money";
 import { FormDialog } from "./form-dialog";
 import { FieldWrap, FormGrid, Input, Select, Textarea } from "./fields";
 import { FormError, SubmitButton, useActionForm } from "./use-action-form";
@@ -56,7 +57,7 @@ export function TransactionFields({ appointments, transaction, defaultType, clos
       </FieldWrap>
       <FormGrid>
         <FieldWrap label="Valor (R$) *">
-          <Input name="amount" inputMode="decimal" defaultValue={transaction?.amount.replace(".", ",") ?? ""} placeholder="0,00" required />
+          <Input name="amount" inputMode="decimal" defaultValue={decimalText(transaction?.amount)} placeholder="0,00" required />
         </FieldWrap>
         <FieldWrap label="Data *">
           <Input name="date" type="date" defaultValue={transaction?.date ?? todayISO()} required />

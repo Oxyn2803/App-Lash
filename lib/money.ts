@@ -47,6 +47,16 @@ export function formatCompactBRL(value: string | number | null | undefined): str
   return formatBRL(value).replace(/,00$/, "");
 }
 
+/** Valor monetário para exibição em campos de formulário (ponto -> vírgula).
+ *  Aceita tanto string (modo local) quanto número (PostgREST), sem alterar
+ *  o que a usuária está digitando. */
+export function decimalText(value: string | number | null | undefined): string {
+  if (value === null || value === undefined) return "";
+  const text = typeof value === "number" ? value.toFixed(2) : String(value);
+  // Se já usa vírgula decimal, preserva inclusive separador de milhar com ponto.
+  return text.includes(",") ? text : text.replace(".", ",");
+}
+
 /** Valida e normaliza entrada do usuário para NUMERIC(12,2). */
 export function parseMoneyInput(raw: unknown): string | null {
   if (raw === null || raw === undefined || raw === "") return "0.00";

@@ -63,7 +63,7 @@ Registro detalhado ao final do relatório entregue na conversa e neste arquivo (
 | --- | --- |
 | `npm run typecheck` | OK |
 | `npm run lint` | OK |
-| `npm test` | **13/13** (7 anteriores + 4 de auditoria + 2 de `safeAction`: cortesia/estúdio/estorno, conclusão sem fluxo financeiro, receita duplicada, forma de pagamento e validação tipo × técnica, evolução e histórico completo, exceções de action/rede convertidas em mensagem pt-BR) |
+| `npm test` | **16/16** (7 originais + 4 de auditoria + 2 de `safeAction` + 3 de normalização NUMERIC/`decimalText`); cobrem fidelidade, estúdio/estorno, conclusão, receita duplicada, forma de pagamento, validação tipo × técnica, relatórios e falhas de action/rede |
 | `npm run build` | OK — 12 rotas (incluindo `/auth/callback` e `/redefinir-senha`) + `ƒ Proxy (Middleware)` |
 | Leitura/gravação real no Supabase + RLS | INSERT/SELECT com JOIN como admin; `23505` receita duplicada; `23514` conclusão sem carimbo; `42501` para `anon` e não-admin; **10 políticas e 8 tabelas com RLS intactas** |
 | HTTP das rotas autenticadas | 200 em `/`, `/agenda`, `/agenda?view=mes`, `/clientes`, `/servicos`, `/financeiro`, `/fidelidade`, `/fidelidade?janela=atrasada`, `/configuracoes`, `/redefinir-senha`, `/offline.html`; `/` sem sessão → 307 `/login` |
@@ -76,23 +76,28 @@ Registro detalhado ao final do relatório entregue na conversa e neste arquivo (
 
 ## 5. Correção do erro ao agendar (pós-auditoria)
 
-**Relato:** ao tocar em "Novo agendamento" aparecia a tela nativa do Next.js ("This page couldn't load / Reload to try again, or go back"). A variante com o botão **Back** é o `builtin/global-error` para erro **no navegador**; uma exceção não capturada dentro de uma React Transition (Server Action com ID antigo, aba aberta antes de um deploy, queda de rede ou 500) substitui a tela inteira quando não existem fronteiras de erro. Nenhum agendamento havia sido gravado no Supabase e os logs do servidor estavam limpos: a falha ocorria antes da persistência.
+**Relato:** ao tocar em "Novo agendamento" aparecia a tela nativa do Next.js ("This page couldn't load / Reload to try again, or go back") e, depois da primeira correção, a nossa tela pt-BR "Não foi possível abrir esta tela".
+
+**Causa real (reproduzida com Chromium headless):** o PostgREST devolve colunas `NUMERIC` como **número JSON** (`80`), enquanto os tipos e o modo local usam **strings de 2 casas** (`"80.00"`). Ao abrir o diálogo, `AppointmentFields` renderizava `price.replace(".", ",")` sobre um número → `TypeError: H.replace is not a function`, que derrubava a tela. Isso explica por que o preview local funcionava, por que clientes e lançamentos funcionavam em produção e por que a falha ocorria exatamente ao abrir o formulário, sem gravar nada no Supabase. A mesma fragilidade existia em `service-form`, `transaction-form`, `settings-form` e `CompleteFields`.
 
 | Camada | Correção |
 | --- | --- |
 | `lib/action-result.ts` | `safeAction()` captura qualquer exceção de action e devolve `{ ok:false, error }` com mensagem em pt-BR; padrões de deploy obsoleto/rede geram "O sistema foi atualizado ou a conexão falhou. Recarregue a página e tente novamente." |
 | Chamadores | `useActionForm` (todos os formulários), `ActionButton`/`ExportButton`, configuração de preço de manutenção, login e redefinição de senha passam a usar `safeAction`. |
 | `app/(app)/error.tsx`, `app/error.tsx`, `app/global-error.tsx` + `components/error-screen.tsx` | Fronteiras de erro em pt-BR, mantendo o layout quando possível, com **Tentar novamente**, **Recarregar página** e **Voltar ao início** (a global inclui `<html>/<body>`). |
+| `lib/db/normalize.ts` + `lib/db/index.ts` | **Correção da causa:** normaliza as 9 colunas `NUMERIC` para strings de 2 casas na fronteira do repositório (`all`/`insert`/`update`), para qualquer modo. |
+| `lib/money.ts` `decimalText()` + formulários | Defesa adicional: campos monetários aceitam número ou string sem quebrar a digitação; usado em agendamento, serviço, lançamento e configurações. |
 | `components/stale-deployment-guard.tsx` | Ouve falhas de carregamento de chunk/rede e mostra aviso recuperável com botão **Recarregar**, sem trocar a tela. |
 
 **Evidências (commit `dfe4ce0`, deploy `dpl_8UzDceMEeFz5f6yqA69WcRqJdEmL`):**
 
-- Typecheck/lint/build OK, **13/13 testes**, 5 rotas autenticadas 200, árvore RSC com as novas fronteiras ativas.
+- Typecheck/lint/build OK, **16/16 testes** (3 novos cobrindo a normalização NUMERIC e `decimalText`), 5 rotas autenticadas 200, árvore RSC com as novas fronteiras ativas.
+- **Reprodução controlada:** com os dados reais de produção replicados no banco local (preços numéricos como os do PostgREST), o clique em "Novo agendamento" gerava `TypeError: H.replace is not a function` e a tela de erro; após a correção, o mesmo teste em **build de produção** abre o formulário com `80,00`, envia e grava `"80.00"` (string), com zero erros e `/configuracoes`, `/servicos`, `/financeiro` e `/fidelidade` sem falhas.
 - **Chromium headless real** no preview: clique em "Novo agendamento" abriu o formulário (10 campos), envio exibiu "Agendamento criado." e gravou `2026-12-31 14:00 · Fio a Fio · 80.00`; **zero** erros de console/página/rede e nenhuma tela de erro nativa. Cadastro de cliente pela UI também validado. Dados de teste locais removidos.
 - Actions `saveClientAction`/`saveAppointmentAction` verificadas ponta a ponta via POST com `Next-Action`, retornando `ok:true` e persistindo os registros.
 - **Supabase de produção:** variáveis da Vercel conferidas (URL `jryyertkqsombqeiasuf`, chave publishable, `ADMIN_EMAIL` criptografado); INSERT de um agendamento com o mesmo formato gravado pelo app, SELECT com JOIN e DELETE **apenas do ID de teste**. Contagens finais: `agendamentos:0, clientes:1, lancamentos:1` — dados reais preservados.
 - `https://app-lash-lovat.vercel.app/login` conferido após o deploy; produção `READY`/`PROMOTED` com alias atribuído.
 
-**Ação necessária do usuário:** recarregar a aba aberta antes do deploy (código antigo não recebe a correção até a recarga). Se ainda houver falha, ela aparecerá em pt-BR com opção de recarga, sem substituir a tela.
+**Ação necessária do usuário:** recarregar a aba aberta antes do deploy (código antigo não recebe a correção até a recarga). As fronteiras de erro e o `safeAction` permanecem como rede de segurança para falhas de rede/deploy obsoleto.
 
 **Pendências que exigem credenciais ou painel (não alteradas):** SMTP/e-mail para recuperação, troca da senha temporária, CAPTCHA, política de senha forte e backups automáticos.

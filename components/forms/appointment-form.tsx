@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { CalendarPlus, CheckCircle2, Pencil, TriangleAlert } from "lucide-react";
 import { completeAppointmentAction, saveAppointmentAction, setMaintenancePriceAction } from "@/app/actions";
 import { todayISO } from "@/lib/dates";
-import { formatBRL } from "@/lib/money";
+import { decimalText, formatBRL } from "@/lib/money";
 import {
   APPOINTMENT_TYPE_LABEL, APPOINTMENT_TYPE_OPTIONS, EXPENSE_CATEGORIES, LOCATION_LABEL, PAYMENT_LABEL,
   suggestedPrice, type Appointment, type AppointmentType, type Client, type Service,
@@ -124,7 +124,7 @@ export function AppointmentFields({ clients, services, appointment, defaultDate,
           <Select name="location" defaultValue={appointment?.location ?? "casa"} options={Object.entries(LOCATION_LABEL).map(([value, label]) => ({ value, label }))} />
         </FieldWrap>
         <FieldWrap label="Valor (R$) *" hint="Preço combinado: editável e preservado no histórico.">
-          <Input name="price" inputMode="decimal" value={price.replace(".", ",")} onChange={(e) => setPrice(e.target.value)} placeholder="0,00" required />
+          <Input name="price" inputMode="decimal" value={decimalText(price)} onChange={(e) => setPrice(e.target.value)} placeholder="0,00" required />
         </FieldWrap>
         <FieldWrap label="Forma de pagamento" hint="Opcional: pode ser confirmada na conclusão.">
           <Select name="payment_method" defaultValue={appointment?.payment_method ?? ""} placeholder="Não informada"
@@ -151,7 +151,7 @@ export function AppointmentFields({ clients, services, appointment, defaultDate,
       </details>
 
       {missingMaintenance && serviceNow && (
-        <MaintenancePriceConfig service={serviceNow} onConfigured={(value) => setPrice(value.replace(".", ","))} />
+        <MaintenancePriceConfig service={serviceNow} onConfigured={(value) => setPrice(decimalText(value))} />
       )}
 
       <FieldWrap label="Observações">
@@ -238,7 +238,7 @@ function CompleteFields({ appointment, availableCredits, close }: { appointment:
       </div>
       <FormGrid>
         <FieldWrap label="Valor recebido (R$) *">
-          <Input name="paid_amount" inputMode="decimal" defaultValue={appointment.price.replace(".", ",")} disabled={courtesy} required={!courtesy} />
+          <Input name="paid_amount" inputMode="decimal" defaultValue={decimalText(appointment.price)} disabled={courtesy} required={!courtesy} />
         </FieldWrap>
         <FieldWrap label="Forma de pagamento">
           <Select name="payment_method" defaultValue={appointment.payment_method ?? "pix"} options={Object.entries(PAYMENT_LABEL).map(([value, label]) => ({ value, label }))} />
